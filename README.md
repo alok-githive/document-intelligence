@@ -1,0 +1,266 @@
+# Project 1: Document Intelligence Pipeline
+
+Turn contract PDFs into validated structured records with supporting document evidence, and measure how accurately and efficiently the pipeline works.
+
+**Status:** scaffolding and dependency environment installed and verified. Application implementation and evaluation have not started. No datasets, inference runs, paid model calls, or cloud resources have been created.
+
+## Core principle
+
+Choose parsers and models using evaluation results. Docling, LlamaParse, and the OpenAI SDK are initial candidates; final choices will follow measured field accuracy, latency, and cost.
+
+The first deliverable is an evaluation specification and a labeled development set. The first implementation milestone is a reproducible baseline evaluated against that specification.
+
+## Local environment setup
+
+uv 0.13.6 was already installed and is reused. This project pins Python 3.12.12 in `.python-version`, keeps its environment in `.venv/`, and records exact dependency versions in `uv.lock`. Include `pyproject.toml`, `.python-version`, and `uv.lock` in version control when committing the project.
+
+**Installation status:** successfully installed 177 packages with the `llamaparse` and `phoenix` extras. Dependency consistency, package imports, and an in-memory DuckDB query passed.
+
+From this project directory, reproduce the selected installation with:
+
+```bash
+uv sync --locked --extra llamaparse --extra phoenix
+```
+
+Base dependencies provide Docling, the OpenAI SDK, Pydantic/Pydantic Settings, DuckDB, pandas, FastAPI, Uvicorn, multipart uploads, HTTPX, python-dotenv, and PyYAML. The default development group includes pytest, pytest-cov, and Ruff.
+
+| Extra | Purpose | Setup choice |
+|---|---|---|
+| `llamaparse` | Hosted parser client for future comparisons | Included in the installation command |
+| `phoenix` | Phoenix client, evaluation SDK, OpenTelemetry exporter, and OpenAI instrumentation | Included as the initial evaluation candidate |
+| `langfuse` | Alternative evaluation/observability SDK | Resolved in the lockfile; not selected for installation |
+
+To install the Langfuse alternative instead of the Phoenix extra:
+
+```bash
+uv sync --locked --extra llamaparse --extra langfuse
+```
+
+Optional integrations remain explicit. Installing a candidate does not finalize parser, model, or evaluation-platform selection. The full LlamaIndex framework is not a direct dependency, although LlamaParse brings LlamaIndex-related packages transitively.
+
+Keep extras explicit when running project commands:
+
+```bash
+uv run --locked --extra llamaparse --extra phoenix python --version
+uv run --locked --extra llamaparse --extra phoenix ruff --version
+```
+
+Alternatively, activate the existing environment with `source .venv/bin/activate`. No application command or implemented test suite exists yet.
+
+Copy `.env.example` to `.env` when configuring services. Set `OPENAI_API_KEY` for hosted extraction and `LLAMA_CLOUD_API_KEY` for LlamaParse. Credentials are unnecessary for installation and local import checks. Future application code must explicitly load `.env`, or the environment file must be passed to the process; copying it alone does not configure every SDK. Never commit real credentials.
+
+The Phoenix extra installs client/evaluation libraries, not the Phoenix server or UI. No server was started or tracing integration configured by this setup. The template's Phoenix endpoint is a placeholder for a future local server. Langfuse server/account configuration also remains a future step.
+
+### Setup verification
+
+The installed environment passed:
+
+- Dependency consistency for all 177 installed packages.
+- Imports of the Docling converter and compiled PDF parser, OpenAI SDK, LlamaParse, Pydantic, Pydantic Settings, DuckDB, pandas, FastAPI, and Uvicorn.
+- Imports of the Phoenix client, evaluation SDK, tracing SDK, and OpenAI instrumentation.
+- An in-memory DuckDB query and availability checks for pytest and Ruff.
+
+These checks establish dependency installation and basic runtime compatibility. They do not validate extraction accuracy, model API access, OCR inference, or document parsing on actual samples. No application implementation or test suite has been added.
+
+### Intel Mac compatibility
+
+This machine runs macOS on x86_64. The [Docling installation guidance](https://docling-project.github.io/docling/getting_started/installation/) specifies PyTorch 2.2.2 and torchvision 0.17.2 with Python 3.12 or lower for Intel Macs. Platform-specific constraints also keep NumPy below 2 and Transformers below 5 for compatibility with those PyTorch wheels. These constraints do not apply to Linux or Apple Silicon.
+
+`docling-parse` has no Intel Mac wheel for the compatible releases checked during setup and builds from source here. Reproducing this environment may require Xcode Command Line Tools with a C/C++ compiler. The first installation can take a substantial amount of time because bundled PDF, font, and image libraries also compile; uv installs isolated Python build dependencies automatically.
+
+Docling model artifacts have not been explicitly prefetched or initialized. Some dependencies can bundle assets; package import success alone will not establish parsing quality or full inference readiness. We will check actual parsing when we process the first sample document.
+
+If uv encounters a local certificate-store issue, prefix the installation command with `UV_SYSTEM_CERTS=true` to use the operating system's trusted certificates. Do not disable certificate verification.
+
+## Intended workflow
+
+Contract PDF → parse document → assemble extraction context → extract fields and evidence → validate structure and evidence → save records → evaluate results.
+
+The workflow includes handling missing fields, incomplete responses, parser failures, retries, and documents requiring human review. We can implement the sequence with ordinary Python functions and a provider SDK. LlamaIndex remains an optional framework if its components or workflow features provide a demonstrated benefit.
+
+## Repository layout
+
+```text
+document-intelligence/
+├── README.md
+├── .gitignore
+├── .env.example                # Credential placeholders; no real secrets
+├── .python-version             # Development interpreter pin
+├── pyproject.toml              # Dependencies, optional integrations, and tools
+├── uv.lock                     # Exact dependency resolution
+├── configs/                    # Future experiment and pipeline configurations
+├── data/
+│   ├── raw/                    # Original contracts and downloaded source data
+│   ├── processed/              # Parser output and intermediate document representations
+│   ├── annotations/            # Adapted reference answers and verified evidence
+│   └── splits/                 # Versioned contract IDs for development and test sets
+├── deployment/                 # Future container and deployment assets
+├── docs/
+│   └── decisions/              # Architecture choices and supporting measurements
+├── evals/                      # Future evaluation runner and field-specific scorers
+├── prompts/                    # Future versioned extraction prompts
+├── reports/                    # Generated experiment results and error analysis
+├── src/
+│   └── document_intelligence/  # Future application implementation
+└── tests/                      # Future scoring, validation, and pipeline regression tests
+```
+
+Empty directories are not tracked by Git; create them as needed. Use `__init__.py` only for Python packages, such as `src/document_intelligence/`. Raw documents, intermediate data, adapted annotations, and generated reports are ignored by default. Keep reproducible split manifests and experiment configurations in version control. Keep model outputs and expected answers out of configuration and split files. Record durable findings in `docs/decisions/`.
+
+## Proposed tools and decisions still open
+
+| Component | Starting candidates or plan | How we will choose or use it |
+|---|---|---|
+| Language and environment | Python 3.12 and uv | Local environment installed and verified; dependencies are recorded in `pyproject.toml` and `uv.lock`. |
+| Parsing | Docling and LlamaParse | Compare preservation of relevant text, difficult layouts, processing failures, latency, and cost. Check local hardware compatibility before installation. |
+| Extraction | OpenAI SDK with Structured Outputs | Establish an initial model baseline. Pin the selected model version where available; evaluate alternative models against the same scoring rules. Anthropic is an optional provider comparison. |
+| Workflow | Ordinary Python functions with the provider SDK; optional LlamaIndex | Start with explicit stages. Adopt a framework if it improves the workflow enough to justify its additional concepts and dependencies. |
+| Validation | Pydantic plus evidence checks | Check schema, types, business rules, source references, and support for extracted values. |
+| Storage | DuckDB | Store structured results and calculate aggregate experiment metrics. |
+| Evaluation platform | Arize Phoenix proposed; Langfuse is an alternative | Select one platform before integrating it. Phoenix follows the guide's Arize recommendation; no final platform selection has been made. |
+| Evaluation logic | Custom Python evaluators | Score CUAD-derived answers using explicit field-specific rules. These rules remain usable independently of the platform. |
+| Verification | pytest | Check evaluator correctness, validation behavior, and meaningful regressions. |
+| API | FastAPI | Expose the working pipeline after the batch baseline is established. |
+| Packaging and hosting | Docker and Cloud Run | Package and deploy only after local quality and reliability are measured. |
+
+Neither Phoenix nor Langfuse supplies all of our contract-specific correctness rules. The platform organizes traces, datasets, runs, scores, and human review; our evaluators define correctness. Trace latency and model token cost also need to be supplemented with parser cost, retries, and other pipeline costs.
+
+## Step-by-step build plan
+
+### 1. Define the extraction contract and evaluation rules
+
+- Select 5–8 CUAD categories with enough examples to evaluate. Candidates include parties, agreement date, expiration date, governing law, and selected clause categories; verify each against the dataset before committing to it.
+- Specify the output fields, multiple-value handling, missing-value behavior, supporting quotes, and document/page references.
+- Define matching and normalization separately for dates, entities, and clause passages. Decide how partial answers are scored before comparing systems.
+- Distinguish a field labeled absent from one that is unreviewed or outside the dataset's annotation scope. Do not treat missing annotation as evidence of absence without checking the dataset conventions.
+- Define the expected handling of abstentions, validation failures, and unsupported output.
+
+**Deliverable:** a reviewed specification in `docs/` with worked scoring examples. No parser or model is selected by this step.
+
+### 2. Inspect CUAD and prepare reference answers
+
+- Inspect the original contracts, annotation format, labeling guidance, and available dataset splits.
+- Map CUAD's labeled passages and categories into the extraction specification. CUAD is not a ready-made set of arbitrary business JSON records.
+- Manually verify the mapping and source evidence on a pilot sample, including absent fields and multiple answers.
+- Record dataset provenance, version, licensing/attribution information, and any annotation corrections.
+
+**Deliverable:** verified reference answers in `data/annotations/` and a documented adaptation process. This step will download data later; no data is included in the scaffold.
+
+### 3. Freeze development and held-out test sets
+
+- Preserve the official test split where practical; create development subsets from the training portion and record any departures from the official benchmark setup.
+- Split at the contract level, keeping related versions together. Never distribute pages or chunks from one contract across development and test sets.
+- Include enough examples of each selected field being present and absent. Report category counts and limitations for rare fields.
+- Use development data for prompts, context policy, parser settings, and model selection. Keep test answers out of prompts and tuning.
+- Keep artificially scanned or degraded copies in the same split as their originals and report those stress tests separately.
+
+**Deliverable:** versioned split manifests in `data/splits/`, with stable document IDs and dataset checksums. Sample sizes will follow category coverage and budget rather than an arbitrary fixed number.
+
+### 4. Build and verify the evaluation harness
+
+- Implement deterministic evaluators for normalized values, one-to-one matching of multiple answers, and the agreed passage scoring rules.
+- Record correct predictions, incorrect predictions, and missed reference answers per field. An incorrect replacement can contribute both an incorrect prediction and a missed expected answer.
+- Score schema validity and evidence support separately from answer correctness. A supporting quote must actually support the claimed value; merely appearing in the document is insufficient.
+- Use human review for ambiguous clause matches and suspected annotation issues. LLM judges may assist later, but will not establish the reference answers.
+- Verify scoring with small hand-calculated examples, including duplicates, missing answers, empty outputs, and processing failures.
+- Integrate the chosen evaluation platform and retain machine-readable results locally.
+
+**Deliverable:** a repeatable evaluation run with verified scoring and a report organized by field.
+
+### 5. Establish the first baseline
+
+- Choose the simplest viable initial parser/model configuration and run it on development contracts.
+- Start with a fixed prompt, schema, and context policy. Document how long contracts are chunked or truncated and how answers from chunks are combined.
+- Save input document IDs, parser output, extraction output, evidence, errors, timing, and usage.
+- Inspect representative successes and failures before adding complexity.
+
+**Deliverable:** a reproducible baseline report. Completion means the system can be measured consistently, not that it has already met the final quality requirements.
+
+### 6. Compare parsers and models
+
+- **Parser comparison:** use the same PDFs and inspect whether required passages survive parsing, along with reading order, failures, latency, and cost. For downstream extraction comparisons, hold the model and extraction policy fixed.
+- **Model comparison:** feed the same verified document text to each candidate, using equivalent instructions, output requirements, and a documented context policy. Separate context-limit differences from extraction errors.
+- **End-to-end comparison:** evaluate shortlisted combinations on the same PDFs. Include a direct multimodal document path if budget and document conditions justify it.
+- Change one factor at a time initially. Repeat shortlisted runs to estimate variation, recording seeds where supported, cache behavior, concurrency, and retry settings.
+
+**Deliverable:** a comparison report showing quality, operational measurements, and failure categories for each configuration.
+
+### 7. Select a configuration and run the held-out evaluation
+
+- Document field-specific quality requirements and the cost/latency budget before the final comparison. Use the development baseline to make realistic requirements explicit.
+- Select candidates that meet the quality requirements, then compare cost and latency. Where differences are within the uncertainty of the sample, prefer the simpler and cheaper approach.
+- Freeze the selected configuration and any predeclared comparators before opening the held-out results.
+- Report sample counts and uncertainty, using contract-level resampling where appropriate. Avoid claims of superiority based on a few examples or a small score difference.
+- If the final test motivates changes, document that use of the test set and obtain fresh held-out evidence for later claims.
+
+**Deliverable:** a final evaluation report and decision record explaining the chosen parser, model, prompt, context policy, and remaining limitations.
+
+### 8. Implement the usable batch pipeline
+
+- Organize parsing, context assembly, extraction, validation, and storage into explicit stages.
+- Preserve document IDs and evidence locations across stages.
+- Add bounded retries, useful error categories, duplicate-processing handling, and a review path for uncertain or invalid records.
+- Re-run evaluations after changes that can affect extraction behavior.
+
+**Deliverable:** a repeatable batch workflow that saves validated records and reports failures visibly.
+
+### 9. Expose the API and package the application
+
+- Add FastAPI endpoints for document submission and result/status retrieval, choosing synchronous or background processing based on observed runtimes.
+- Add meaningful integration checks and regression cases drawn from observed failures.
+- Package with Docker and verify the packaged application against the established evaluation cases.
+- Document setup, configuration, and local API usage once they exist.
+
+**Deliverable:** a documented local API and reproducible container build.
+
+### 10. Deploy and publish the project evidence
+
+- Deploy to Cloud Run after local checks pass and hosting is configured. Keep deployment optional until this stage.
+- Verify the deployed service and measure operational behavior at a documented workload.
+- Publish the architecture, evaluation method, comparisons, failure analysis, costs, and decisions. Use measured results in portfolio or resume claims.
+
+**Deliverable:** a usable demonstration and a reproducible explanation of what works, what fails, and why the final choices were made.
+
+## Evaluation report requirements
+
+| Measurement | Reporting rule |
+|---|---|
+| Precision, recall, and F1 | Report per field from aggregated match counts. Report micro and macro summaries with their definitions, sample counts, and matching rules. |
+| Missing-field behavior | Report false positives when a field is absent and recall when it is present; avoid an overall accuracy dominated by absent fields. |
+| Passage quality | Report the predeclared exact/overlap matching scores separately. Do not label our adapted task as an official CUAD benchmark score. |
+| Evidence support | Record whether the evidence is locatable and actually supports the extracted value, with human review where needed. |
+| Schema validity and failures | Report separately; retain failed documents in end-to-end coverage and recall denominators according to the specification. |
+| Latency | Report per stage and end-to-end, including median and P95 where the sample size supports them. State workload and concurrency. |
+| Cost | Include parser charges, model usage, retries, and relevant compute costs. State the basis of local compute estimates and record pricing dates. |
+| Error analysis | Categorize parsing loss, missing context, extraction errors, normalization errors, unsupported output, and operational failures. |
+
+An experiment must identify the dataset and split versions, parser/model versions and settings, prompt/schema/scorer versions, context policy, retry settings, and code revision when one exists. Record immutable identifiers or hashes for these artifacts where possible.
+
+## Current checklist
+
+- [x] Create the project directory scaffold.
+- [x] Document the workflow, evaluation strategy, and build sequence.
+- [x] Set up the uv environment, lock dependencies, and verify local imports.
+- [ ] Define the initial fields and correctness rules.
+- [ ] Inspect CUAD and verify reference-answer mapping.
+- [ ] Prepare and freeze dataset splits.
+- [ ] Choose one evaluation platform: Phoenix or Langfuse.
+- [ ] Implement and verify evaluators.
+- [ ] Establish and compare baselines.
+- [ ] Select and test the final configuration.
+- [ ] Build the usable batch pipeline, API, and container.
+- [ ] Deploy and publish measured results.
+
+No implementation has started. The next activity is Step 1: define the extraction and evaluation specification.
+
+## References
+
+- [Original Project 1 description](https://github.com/aishwaryanr/awesome-generative-ai-guide/blob/main/youtube/ai-engineer-projects.md#project-1-document-intelligence-pipeline)
+- [Original transcript](https://github.com/aishwaryanr/awesome-generative-ai-guide/blob/main/youtube/ai-engineer-projects.md#transcript)
+- [CUAD dataset](https://www.atticusprojectai.org/cuad/)
+- [CUAD paper](https://arxiv.org/abs/2103.06268)
+- [Docling](https://docling-project.github.io/docling/)
+- [LlamaParse](https://developers.llamaindex.ai/llamaparse/parse/)
+- [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
+- [Arize Phoenix](https://arize.com/docs/phoenix)
+- [Langfuse evaluation](https://langfuse.com/docs/evaluation/overview)

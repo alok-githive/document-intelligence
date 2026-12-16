@@ -1,0 +1,57 @@
+[project]
+name = "document-intelligence"
+version = "0.1.0"
+description = "An evaluation-first contract document intelligence pipeline"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "docling>=2.158,<3",
+    "duckdb>=2,<3",
+    "fastapi>=0.142,<1",
+    "httpx>=0.28,<1",
+    "openai>=3.68,<4",
+    "pandas>=2,<4",
+    "pydantic>=2.12,<3",
+    "pydantic-settings>=2,<3",
+    "python-dotenv>=1,<2",
+    "python-multipart>=0.0.20,<1",
+    "pyyaml>=6,<7",
+    "uvicorn>=0.30,<1",
+]
+
+[project.optional-dependencies]
+llamaparse = ["llama-parse>=0.6.94,<1"]
+phoenix = [
+    "arize-phoenix-client>=5,<6",
+    "arize-phoenix-evals>=5,<6",
+    "arize-phoenix-otel>=0.17.3,<1",
+    "openinference-instrumentation-openai>=0.1.80,<1",
+]
+langfuse = ["langfuse>=3,<4"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8,<10",
+    "pytest-cov>=6,<8",
+    "ruff>=0.14,<1",
+]
+
+[tool.uv]
+package = false
+# Docling's Intel Mac stack requires the last available Intel PyTorch wheels.
+# Transformers 5 requires newer PyTorch; NumPy 2 is incompatible with these wheels.
+# Other operating systems and Apple Silicon are not restricted by these markers.
+constraint-dependencies = [
+    "numpy<2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "torch==2.2.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "torchvision==0.17.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "transformers<5; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
