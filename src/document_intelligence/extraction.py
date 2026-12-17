@@ -2,6 +2,7 @@
 from .parsing import parse_document
 from .schemas import ContractExtraction
 from openai import OpenAI
+from pathlib import Path
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -54,3 +55,8 @@ def extract_contract(document_id, pdf_path):
         return response.output_parsed
 
     return None
+
+def save_extraction(result, output_path):
+    path = Path(output_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(result.model_dump_json(indent=2), encoding="utf-8")

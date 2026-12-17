@@ -30,3 +30,7 @@ dist/
 # Local editor and operating-system files
 .DS_Store
 .idea/
+
+# Local Codex instructions and progress notes
+/AGENTS.md
+/docs/context.md
