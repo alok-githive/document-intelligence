@@ -2,13 +2,27 @@
 
 Turn contract PDFs into validated structured records with supporting document evidence, and measure how accurately and efficiently the pipeline works.
 
-**Status:** a local prototype parses PDFs with Docling's PDFium backend, extracts contract fields using OpenAI Structured Outputs, validates them with Pydantic, and saves JSON and DuckDB records. Five contracts have saved, schema-valid batch outputs and database rows. Synchronous PDF upload, contract retrieval, batch reporting, token usage recording, and shared extraction tracing are implemented. All 34 local tests passed with mocked model calls. Systematic accuracy evaluation, container, and deployment work remain unfinished.
+**Status:** a local prototype parses PDFs with Docling's PDFium backend, extracts contract fields using OpenAI Structured Outputs, validates them with Pydantic, and saves JSON and DuckDB records. Five contracts have saved, schema-valid batch outputs and database rows. Synchronous PDF upload, contract retrieval, batch reporting, token usage recording, and shared extraction tracing are implemented. All 50 local tests passed without model requests. Systematic accuracy evaluation, container, and deployment work remain unfinished.
 
 ## Core principle
 
 Choose parsers and models using evaluation results. Docling, LlamaParse, and the OpenAI SDK are initial candidates; final choices will follow measured field accuracy, latency, and cost.
 
 The evaluation roadmap calls for a specification, a labeled development set, and a reproducible measured baseline. These remain future milestones; the current prototype establishes the processing and storage workflow.
+
+## PDF parsing
+
+Docling uses regional hybrid OCR: native PDF text is reused, while regions containing
+images or content missing from the visible text layer can receive OCR. The PDFium
+adapter in `pdf_backend.py` applies parent Form XObject transformations when locating
+text, images, and shapes. This prevents misplaced object bounds from triggering
+unnecessary OCR. Table reconstruction remains enabled.
+
+On pages 1–3 of the local MPLX transportation agreement, a repeated conversion took
+0.979 seconds with this correction, compared with 49.053 seconds previously, with
+identical Markdown. These are local sample measurements, not a general speed guarantee
+or an extraction accuracy evaluation. The adapter uses private Docling backend hooks;
+recheck compatibility when upgrading Docling.
 
 ## Run the development API
 
@@ -78,12 +92,15 @@ with duckdb.connect("data/processed/contracts.duckdb", read_only=True) as connec
     print(connection.execute("SELECT * FROM contracts ORDER BY document_id").fetchall())
 ```
 
-Run local checks with `uv run --no-sync pytest -q`. All 34 tests passed in the
+Run local checks with `uv run --no-sync pytest -q`. All 50 tests passed in the
 latest full run. Storage tests cover persistence, null dates, party lists, and
 updates. API tests cover upload/retrieval and processing errors; pipeline tests
 cover failures, limits, skipping, forced reruns, and elapsed time. Metrics tests
 cover token counts, missing usage, append behavior, and metrics-write failures.
-Tests mock model calls and parsing and use temporary storage. Timing checks use
+API and pipeline tests mock model calls and parsing and use temporary storage.
+Parser checks use generated PDFs with real PDFium geometry and Docling's OCR
+selection, covering nested Forms, rotated pages, images, invisible text, and shapes
+without loading recognition models. Timing checks use
 controlled clock readings. Tracing tests check cached setup, nested spans,
 function signatures, and exception recording using in-memory spans. Registration
 is mocked during tests so spans are not sent to your Phoenix server. No paid

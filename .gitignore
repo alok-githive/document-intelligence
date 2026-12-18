@@ -31,6 +31,7 @@ dist/
 .DS_Store
 .idea/
 
-# Local Codex instructions and progress notes
+# Local Codex instructions, progress notes, and unpublished learning notes
 /AGENTS.md
 /docs/context.md
+/docs/gotchas-draft.md
