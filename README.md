@@ -2,7 +2,7 @@
 
 Turn contract PDFs into validated structured records with supporting document evidence, and measure how accurately and efficiently the pipeline works.
 
-**Status:** a local prototype parses PDFs with Docling's PDFium backend, extracts contract fields using OpenAI Structured Outputs, validates them with Pydantic, and saves JSON and DuckDB records. Five contracts have saved, schema-valid batch outputs and database rows. Synchronous PDF upload and contract retrieval by ID are implemented; their new tests have not yet been run. Systematic accuracy evaluation, container, and deployment work remain unfinished.
+**Status:** a local prototype parses PDFs with Docling's PDFium backend, extracts contract fields using OpenAI Structured Outputs, validates them with Pydantic, and saves JSON and DuckDB records. Five contracts have saved, schema-valid batch outputs and database rows. Synchronous PDF upload, contract retrieval, batch reporting, and model token usage recording are implemented. All 31 local tests passed with mocked model calls. Systematic accuracy evaluation, container, and deployment work remain unfinished.
 
 ## Core principle
 
@@ -78,17 +78,36 @@ with duckdb.connect("data/processed/contracts.duckdb", read_only=True) as connec
     print(connection.execute("SELECT * FROM contracts ORDER BY document_id").fetchall())
 ```
 
-Run local checks with `uv run --no-sync pytest -q`. Storage tests cover persistence,
-null dates, party lists, and updates; the pipeline and API tests mock extraction.
-The added API tests cover uploads, JSON/database persistence, duplicate filenames,
-rejected inputs, retrieval, and processing errors. Their execution is still pending because
-the test command's permission request was declined.
-The latest focused pipeline test run passed all 10 checks. They cover missing
-results, continued processing after extraction/JSON/database failures, zero limits,
-skipping existing contracts, resuming past skipped PDFs, forced reruns, and elapsed
-time reporting on success/failure without timing skips. These checks mock
-extraction and use temporary storage; timing checks use controlled clock readings,
-and no model requests are made.
+Run local checks with `uv run --no-sync pytest -q`. All 31 tests passed in the
+latest full run. Storage tests cover persistence, null dates, party lists, and
+updates. API tests cover upload/retrieval and processing errors; pipeline tests
+cover failures, limits, skipping, forced reruns, and elapsed time. Metrics tests
+cover token counts, missing usage, append behavior, and metrics-write failures.
+Tests mock model calls and parsing and use temporary storage. Timing checks use
+controlled clock readings. No paid model requests are made by these tests.
+
+## Model usage metrics
+
+`metrics.py` defines `ExtractionMetrics`, `collect_metrics(document_id, response)`,
+and `save_metrics(metrics)`. After each model response, `extract_contract()` uses
+these helpers to append a UTF-8 JSON line to `data/processed/metrics.jsonl`.
+Both batch processing and API uploads use this extraction function, so their
+requests are recorded automatically. The existing contract return value and API
+response shape stay the same. For standalone extraction, pass `metrics_path` to
+choose a different file.
+
+Each record contains `document_id`, `response_id`, the reported `model`,
+`input_tokens`, `output_tokens`, `total_tokens`, and a UTC `recorded_at` timestamp.
+The counts come from the [SDK response usage fields](https://github.com/openai/openai-python/blob/main/src/openai/types/responses/response_usage.py).
+Missing usage stays null. Each response gets a separate line, including when no
+parsed contract is returned. A file-write error logs a warning and preserves the
+contract result. Only returned responses are recorded; earlier SDK errors or
+internal retries are not individually tracked. Costs are not calculated yet.
+Existing saved contract JSON cannot provide token usage retroactively.
+
+The metrics file is ignored by Git under the existing processed-data rules. No
+real model requests were run when implementing metrics; current verification uses
+mocked responses. Per-document timings remain printed by the pipeline.
 
 ## Local environment setup
 

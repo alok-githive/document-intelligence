@@ -1,16 +1,21 @@
 """extraction"""
+import logging
+from pathlib import Path
+
+from dotenv import load_dotenv
+from openai import OpenAI
+
+from .metrics import DEFAULT_METRICS_PATH, collect_metrics, save_metrics
 from .parsing import parse_document
 from .schemas import ContractExtraction
-from openai import OpenAI
-from pathlib import Path
-from dotenv import load_dotenv
 
 load_dotenv()
 
 client = OpenAI()
+logger = logging.getLogger(__name__)
 
-def extract_contract(document_id, pdf_path):
-    """extract contract"""
+def extract_contract(document_id, pdf_path, *, metrics_path: str | Path = DEFAULT_METRICS_PATH):
+    """Extract contract fields and record usage from the returned model response."""
 
     doc = parse_document(pdf_path)
     text = doc.export_to_markdown()
@@ -50,6 +55,12 @@ def extract_contract(document_id, pdf_path):
         ],
         text_format=ContractExtraction
     )
+
+    metrics = collect_metrics(document_id, response)
+    try:
+        save_metrics(metrics, metrics_path)
+    except OSError:
+        logger.warning("Could not save model usage for %s", document_id, exc_info=True)
 
     if response.output_parsed is not None:
         return response.output_parsed
