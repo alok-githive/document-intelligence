@@ -43,10 +43,24 @@ logged in the server terminal. Native parser crashes are not caught by this hand
 
 From the project root, start a Python REPL with `PYTHONPATH=src uv run --no-sync python`.
 `run_pipeline("data/raw", "data/processed/extractions")` from
-`document_intelligence.pipeline` processes up to five PDFs in filename order by default.
+`document_intelligence.pipeline` attempts up to one PDF in filename order by default.
+It skips contracts already present in the selected database; skipped files do not
+consume `limit`. Pass `limit=5` for up to five processing attempts, or `force=True`
+to reprocess saved contracts. Failed attempts consume the limit too.
 It makes paid model requests and saves successful results as JSON and in
 `data/processed/contracts.duckdb`. Use the keyword argument `database_path` to select
-a different database. The pipeline still stops on exceptions and skips results that return None.
+a different database. The pipeline prints per-document progress and a final summary,
+and returns a dictionary containing `attempted`, `succeeded`, `failed`, `skipped`,
+and `failures`. Currently `attempted` counts examined files including skipped ones;
+the processing limit uses only `succeeded + failed`.
+Each processed PDF also prints elapsed seconds for extraction and saving, including
+failed processing. Timing starts after the saved-record check; skipped files are
+not timed. Durations are currently printed, rather than included in the summary.
+Each failure includes `document_id` and `error`. Missing results and ordinary
+per-document exceptions count as failures, and processing continues to the next PDF.
+Success counts only after both JSON and DuckDB saves complete. A database-save
+failure can leave the JSON file already written. Initialization failures still stop
+the batch, and native parser crashes are not caught.
 
 `storage.py` provides `initialize_database()` to create the database and contracts
 table, and `save_contract(result)` to insert a record or update the row with the same
@@ -69,6 +83,12 @@ null dates, party lists, and updates; the pipeline and API tests mock extraction
 The added API tests cover uploads, JSON/database persistence, duplicate filenames,
 rejected inputs, retrieval, and processing errors. Their execution is still pending because
 the test command's permission request was declined.
+The latest focused pipeline test run passed all 10 checks. They cover missing
+results, continued processing after extraction/JSON/database failures, zero limits,
+skipping existing contracts, resuming past skipped PDFs, forced reruns, and elapsed
+time reporting on success/failure without timing skips. These checks mock
+extraction and use temporary storage; timing checks use controlled clock readings,
+and no model requests are made.
 
 ## Local environment setup
 
