@@ -8,12 +8,15 @@ from openai import OpenAI
 from .metrics import DEFAULT_METRICS_PATH, collect_metrics, save_metrics
 from .parsing import parse_document
 from .schemas import ContractExtraction
+from .tracing import trace_operation
 
 load_dotenv()
 
 client = OpenAI()
 logger = logging.getLogger(__name__)
 
+
+@trace_operation("extract_contract")
 def extract_contract(document_id, pdf_path, *, metrics_path: str | Path = DEFAULT_METRICS_PATH):
     """Extract contract fields and record usage from the returned model response."""
 

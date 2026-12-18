@@ -2,6 +2,7 @@
 
 import time
 from pathlib import Path
+from . import tracing
 from .extraction import extract_contract, save_extraction
 from .storage import DEFAULT_DATABASE_PATH, initialize_database, save_contract, get_contract
 
@@ -26,6 +27,7 @@ def run_pipeline(
     )
 
     initialize_database(database_path)
+    tracing.setup_tracing()
 
     summary = {"attempted": 0, "succeeded": 0, "failed": 0, "skipped": 0, "failures": []}
 

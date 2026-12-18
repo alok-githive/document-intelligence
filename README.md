@@ -2,7 +2,7 @@
 
 Turn contract PDFs into validated structured records with supporting document evidence, and measure how accurately and efficiently the pipeline works.
 
-**Status:** a local prototype parses PDFs with Docling's PDFium backend, extracts contract fields using OpenAI Structured Outputs, validates them with Pydantic, and saves JSON and DuckDB records. Five contracts have saved, schema-valid batch outputs and database rows. Synchronous PDF upload, contract retrieval, batch reporting, and model token usage recording are implemented. All 31 local tests passed with mocked model calls. Systematic accuracy evaluation, container, and deployment work remain unfinished.
+**Status:** a local prototype parses PDFs with Docling's PDFium backend, extracts contract fields using OpenAI Structured Outputs, validates them with Pydantic, and saves JSON and DuckDB records. Five contracts have saved, schema-valid batch outputs and database rows. Synchronous PDF upload, contract retrieval, batch reporting, token usage recording, and shared extraction tracing are implemented. All 34 local tests passed with mocked model calls. Systematic accuracy evaluation, container, and deployment work remain unfinished.
 
 ## Core principle
 
@@ -78,13 +78,16 @@ with duckdb.connect("data/processed/contracts.duckdb", read_only=True) as connec
     print(connection.execute("SELECT * FROM contracts ORDER BY document_id").fetchall())
 ```
 
-Run local checks with `uv run --no-sync pytest -q`. All 31 tests passed in the
+Run local checks with `uv run --no-sync pytest -q`. All 34 tests passed in the
 latest full run. Storage tests cover persistence, null dates, party lists, and
 updates. API tests cover upload/retrieval and processing errors; pipeline tests
 cover failures, limits, skipping, forced reruns, and elapsed time. Metrics tests
 cover token counts, missing usage, append behavior, and metrics-write failures.
 Tests mock model calls and parsing and use temporary storage. Timing checks use
-controlled clock readings. No paid model requests are made by these tests.
+controlled clock readings. Tracing tests check cached setup, nested spans,
+function signatures, and exception recording using in-memory spans. Registration
+is mocked during tests so spans are not sent to your Phoenix server. No paid
+model requests are made by these tests.
 
 ## Model usage metrics
 
@@ -148,7 +151,56 @@ Alternatively, activate the existing environment with `source .venv/bin/activate
 
 Copy `.env.example` to `.env` when configuring services. Set `OPENAI_API_KEY` for hosted extraction and `LLAMA_CLOUD_API_KEY` for LlamaParse. The extraction module loads `.env` and creates its OpenAI client at import time, so its key must be available when importing extraction or the pipeline. Storage can be used without model credentials. Never commit real credentials.
 
-The Phoenix extra installs client/evaluation libraries, not the Phoenix server or UI. No server was started or tracing integration configured by this setup. The template's Phoenix endpoint is a placeholder for a future local server. Langfuse server/account configuration also remains a future step.
+The Phoenix extra installs client/evaluation libraries. Start the dashboard server
+separately in another terminal from the project root:
+
+```bash
+make phoenix
+```
+
+This runs `uvx --python 3.12 arize-phoenix serve`, downloading the server into an
+isolated environment on its first run. Open http://localhost:6006 and keep that
+terminal running; press Ctrl+C to stop. The template's collector endpoint points
+to this local server. The shortcut was checked with `make -n phoenix`; the
+assistant did not start the server or make model requests. Langfuse server/account
+configuration remains a future step.
+
+### Application tracing
+
+`tracing.py` owns `setup_tracing()` and the synchronous `trace_operation(name)`
+decorator. Setup is cached per process. API startup and `run_pipeline()` initialize
+it, and the API flushes pending spans on shutdown. Importing extraction no longer
+initializes tracing. Standalone calls to extraction should be preceded by
+`setup_tracing()`.
+
+`extract_contract()` has one tracing decorator. It creates a CHAIN span around
+the function, and OpenAI auto-instrumentation captures the model request inside
+it. Raised exceptions are recorded and re-raised. Returning None does not itself
+mark a span as failed. Individual parsing and storage spans are not added yet.
+
+Start `make phoenix` and `make dev` in separate terminals. New upload extractions
+are sent to project `document-intelligence` at `http://localhost:6006/v1/traces`
+using HTTP. The shared decorator and initialization have been verified with
+mocked registration and in-memory spans; live delivery to the dashboard has not
+been checked by the assistant.
+
+To send one sample span without a paid model call, start a Python REPL from the
+project root with `PYTHONPATH=src uv run --no-sync python`, then enter:
+
+```python
+from document_intelligence.tracing import setup_tracing, trace_operation
+
+setup_tracing()
+
+@trace_operation("setup-check")
+def check_tracing():
+    return "ok"
+
+check_tracing()
+```
+
+In the REPL, enter an empty line after the function body before calling it. Open
+the `document-intelligence` project in Phoenix to find the `setup-check` span.
 
 ### Setup verification
 

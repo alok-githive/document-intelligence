@@ -4,6 +4,9 @@ from docling.backend.pypdfium2_backend import PyPdfiumDocumentBackend
 from docling.datamodel.base_models import InputFormat
 from docling.document_converter import DocumentConverter, PdfFormatOption
 
+from document_intelligence.tracing import trace_operation
+
+@trace_operation("parse_document")
 def parse_document(pdf_path):
     """Parse a PDF using Docling with the PDFium backend."""
     converter = DocumentConverter(

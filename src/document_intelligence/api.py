@@ -2,11 +2,13 @@
 
 import logging
 import shutil
+from contextlib import asynccontextmanager
 from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, UploadFile
 
+from . import tracing
 from .schemas import ContractExtraction
 from .storage import DEFAULT_DATABASE_PATH, get_contract, initialize_database, save_contract
 
@@ -15,7 +17,17 @@ UPLOAD_DIRECTORY = Path("data/raw/uploads")
 EXTRACTION_DIRECTORY = Path("data/processed/extractions")
 DATABASE_PATH = DEFAULT_DATABASE_PATH
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Configure tracing at startup and flush pending spans on shutdown."""
+    provider = tracing.setup_tracing()
+    try:
+        yield
+    finally:
+        provider.force_flush()
+
+
+app = FastAPI(lifespan=lifespan)
 
 
 @app.get("/health")
