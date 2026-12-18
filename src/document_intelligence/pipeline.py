@@ -2,9 +2,16 @@
 
 from pathlib import Path
 from .extraction import extract_contract, save_extraction
+from .storage import DEFAULT_DATABASE_PATH, initialize_database, save_contract
 
-def run_pipeline(file_path, output_path, limit: int = 5):
-    """Process at most limit PDFs in filename order; default to five."""
+def run_pipeline(
+    file_path,
+    output_path,
+    limit: int = 5,
+    *,
+    database_path: str | Path = DEFAULT_DATABASE_PATH,
+):
+    """Process up to limit PDFs and save successful results as JSON and in DuckDB."""
     if limit < 0:
         raise ValueError("limit must be zero or greater")
 
@@ -16,6 +23,8 @@ def run_pipeline(file_path, output_path, limit: int = 5):
         if path.is_file() and path.suffix.lower() == ".pdf"
     )
 
+    initialize_database(database_path)
+
     for pdf_file in pdf_files[:limit]:
 
         result = extract_contract(
@@ -25,3 +34,4 @@ def run_pipeline(file_path, output_path, limit: int = 5):
 
         if result is not None:
             save_extraction(result, out_path / f"{pdf_file.stem}.json")
+            save_contract(result, database_path)

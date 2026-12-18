@@ -2,13 +2,73 @@
 
 Turn contract PDFs into validated structured records with supporting document evidence, and measure how accurately and efficiently the pipeline works.
 
-**Status:** scaffolding and dependency environment installed and verified. Application implementation and evaluation have not started. No datasets, inference runs, paid model calls, or cloud resources have been created.
+**Status:** a local prototype parses PDFs with Docling's PDFium backend, extracts contract fields using OpenAI Structured Outputs, validates them with Pydantic, and saves JSON and DuckDB records. Five contracts have saved, schema-valid batch outputs and database rows. Synchronous PDF upload and contract retrieval by ID are implemented; their new tests have not yet been run. Systematic accuracy evaluation, container, and deployment work remain unfinished.
 
 ## Core principle
 
 Choose parsers and models using evaluation results. Docling, LlamaParse, and the OpenAI SDK are initial candidates; final choices will follow measured field accuracy, latency, and cost.
 
-The first deliverable is an evaluation specification and a labeled development set. The first implementation milestone is a reproducible baseline evaluated against that specification.
+The evaluation roadmap calls for a specification, a labeled development set, and a reproducible measured baseline. These remain future milestones; the current prototype establishes the processing and storage workflow.
+
+## Run the development API
+
+From the project root, run:
+
+```bash
+make dev
+```
+
+This starts Uvicorn with automatic reloading. Press Ctrl+C to stop.
+
+- `GET /health` returns `{"status": "ok"}` without model credentials.
+- `GET /contracts/{document_id}` returns an existing DuckDB record as
+  `ContractExtraction` JSON. Enter a stored ID (including the ID returned by an
+  upload) through `/docs`. Unknown IDs or an absent database return HTTP 404;
+  database failures return HTTP 500. Retrieval makes no model requests.
+- `POST /upload_contract` accepts a PDF in the multipart field `file`. In
+  http://127.0.0.1:8000/docs, expand this endpoint, choose **Try it out**, select
+  a PDF, and choose **Execute**. This invokes paid extraction using `.env`
+  credentials; the request waits for parsing and extraction to finish.
+
+Each upload gets a unique document ID. Its PDF is saved to
+`data/raw/uploads/<document_id>.pdf`, its extraction to
+`data/processed/extractions/<document_id>.json`, and its record to DuckDB.
+The endpoint returns the `ContractExtraction` JSON with HTTP 201. Non-PDF
+extensions and missing PDF headers are rejected before extraction; a PDF header
+does not guarantee a valid or parseable document. Missing or mismatched extraction
+results return HTTP 502, and other processing errors return HTTP 500 with details
+logged in the server terminal. Native parser crashes are not caught by this handler.
+
+## Local pipeline and storage
+
+From the project root, start a Python REPL with `PYTHONPATH=src uv run --no-sync python`.
+`run_pipeline("data/raw", "data/processed/extractions")` from
+`document_intelligence.pipeline` processes up to five PDFs in filename order by default.
+It makes paid model requests and saves successful results as JSON and in
+`data/processed/contracts.duckdb`. Use the keyword argument `database_path` to select
+a different database. The pipeline still stops on exceptions and skips results that return None.
+
+`storage.py` provides `initialize_database()` to create the database and contracts
+table, and `save_contract(result)` to insert a record or update the row with the same
+document ID. `get_contract(document_id)` retrieves one record or returns None if
+the database or ID is absent. Parties are stored as a text list; dates use DATE
+columns and allow null.
+The five existing batch JSON results have already been imported without rerunning extraction.
+
+To inspect stored records without making model requests:
+
+```python
+import duckdb
+
+with duckdb.connect("data/processed/contracts.duckdb", read_only=True) as connection:
+    print(connection.execute("SELECT * FROM contracts ORDER BY document_id").fetchall())
+```
+
+Run local checks with `uv run --no-sync pytest -q`. Storage tests cover persistence,
+null dates, party lists, and updates; the pipeline and API tests mock extraction.
+The added API tests cover uploads, JSON/database persistence, duplicate filenames,
+rejected inputs, retrieval, and processing errors. Their execution is still pending because
+the test command's permission request was declined.
 
 ## Local environment setup
 
@@ -45,9 +105,9 @@ uv run --locked --extra llamaparse --extra phoenix python --version
 uv run --locked --extra llamaparse --extra phoenix ruff --version
 ```
 
-Alternatively, activate the existing environment with `source .venv/bin/activate`. No application command or implemented test suite exists yet.
+Alternatively, activate the existing environment with `source .venv/bin/activate`. The pipeline is callable from Python; no standalone application command exists yet.
 
-Copy `.env.example` to `.env` when configuring services. Set `OPENAI_API_KEY` for hosted extraction and `LLAMA_CLOUD_API_KEY` for LlamaParse. Credentials are unnecessary for installation and local import checks. Future application code must explicitly load `.env`, or the environment file must be passed to the process; copying it alone does not configure every SDK. Never commit real credentials.
+Copy `.env.example` to `.env` when configuring services. Set `OPENAI_API_KEY` for hosted extraction and `LLAMA_CLOUD_API_KEY` for LlamaParse. The extraction module loads `.env` and creates its OpenAI client at import time, so its key must be available when importing extraction or the pipeline. Storage can be used without model credentials. Never commit real credentials.
 
 The Phoenix extra installs client/evaluation libraries, not the Phoenix server or UI. No server was started or tracing integration configured by this setup. The template's Phoenix endpoint is a placeholder for a future local server. Langfuse server/account configuration also remains a future step.
 
@@ -60,7 +120,7 @@ The installed environment passed:
 - Imports of the Phoenix client, evaluation SDK, tracing SDK, and OpenAI instrumentation.
 - An in-memory DuckDB query and availability checks for pytest and Ruff.
 
-These checks establish dependency installation and basic runtime compatibility. They do not validate extraction accuracy, model API access, OCR inference, or document parsing on actual samples. No application implementation or test suite has been added.
+These initial setup checks established dependency installation and basic runtime compatibility. Subsequent local runs established parsing, extraction, and storage on the examples described above; they do not establish accuracy across contracts.
 
 ### Intel Mac compatibility
 
@@ -68,7 +128,7 @@ This machine runs macOS on x86_64. The [Docling installation guidance](https://d
 
 `docling-parse` has no Intel Mac wheel for the compatible releases checked during setup and builds from source here. Reproducing this environment may require Xcode Command Line Tools with a C/C++ compiler. The first installation can take a substantial amount of time because bundled PDF, font, and image libraries also compile; uv installs isolated Python build dependencies automatically.
 
-Docling model artifacts have not been explicitly prefetched or initialized. Some dependencies can bundle assets; package import success alone will not establish parsing quality or full inference readiness. We will check actual parsing when we process the first sample document.
+Docling has now parsed actual contracts. Its default native PDF backend crashed locally; the prototype uses `PyPdfiumDocumentBackend`, which completed the five-contract batch. This does not establish reliability across all input documents.
 
 If uv encounters a local certificate-store issue, prefix the installation command with `UV_SYSTEM_CERTS=true` to use the operating system's trusted certificates. Do not disable certificate verification.
 
@@ -101,8 +161,8 @@ document-intelligence/
 ├── prompts/                    # Future versioned extraction prompts
 ├── reports/                    # Generated experiment results and error analysis
 ├── src/
-│   └── document_intelligence/  # Future application implementation
-└── tests/                      # Future scoring, validation, and pipeline regression tests
+│   └── document_intelligence/  # Parsing, extraction, schemas, pipeline, and storage
+└── tests/                      # Storage and mocked pipeline integration checks
 ```
 
 Empty directories are not tracked by Git; create them as needed. Use `__init__.py` only for Python packages, such as `src/document_intelligence/`. Raw documents, intermediate data, adapted annotations, and generated reports are ignored by default. Keep reproducible split manifests and experiment configurations in version control. Keep model outputs and expected answers out of configuration and split files. Record durable findings in `docs/decisions/`.
@@ -241,6 +301,8 @@ An experiment must identify the dataset and split versions, parser/model version
 - [x] Create the project directory scaffold.
 - [x] Document the workflow, evaluation strategy, and build sequence.
 - [x] Set up the uv environment, lock dependencies, and verify local imports.
+- [x] Implement a local parsing/extraction prototype and save five batch outputs.
+- [x] Add DuckDB storage and import the five saved batch results.
 - [ ] Define the initial fields and correctness rules.
 - [ ] Inspect CUAD and verify reference-answer mapping.
 - [ ] Prepare and freeze dataset splits.
@@ -251,7 +313,7 @@ An experiment must identify the dataset and split versions, parser/model version
 - [ ] Build the usable batch pipeline, API, and container.
 - [ ] Deploy and publish measured results.
 
-No implementation has started. The next activity is Step 1: define the extraction and evaluation specification.
+The prototype and local storage work. The remaining checklist describes work needed for measured accuracy, operational reliability, and deployment.
 
 ## References
 
