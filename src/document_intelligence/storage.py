@@ -20,7 +20,8 @@ def initialize_database(database_path: str | Path = DEFAULT_DATABASE_PATH) -> No
                 document_id VARCHAR PRIMARY KEY,
                 parties VARCHAR[] NOT NULL,
                 effective_date DATE,
-                expiration_date DATE
+                expiration_date DATE,
+                expiration_perpetual BOOLEAN NOT NULL
             )
         """)
 
@@ -34,18 +35,20 @@ def save_contract(
         connection.execute(
             """
             INSERT INTO contracts (
-                document_id, parties, effective_date, expiration_date
-            ) VALUES (?, ?, ?, ?)
+                document_id, parties, effective_date, expiration_date, expiration_perpetual
+            ) VALUES (?, ?, ?, ?, ?)
             ON CONFLICT (document_id) DO UPDATE SET
                 parties = EXCLUDED.parties,
                 effective_date = EXCLUDED.effective_date,
-                expiration_date = EXCLUDED.expiration_date
+                expiration_date = EXCLUDED.expiration_date,
+                expiration_perpetual = EXCLUDED.expiration_perpetual
             """,
             [
                 result.document_id,
                 result.parties,
                 result.effective_date,
                 result.expiration_date,
+                result.expiration_perpetual,
             ],
         )
 
@@ -62,7 +65,7 @@ def get_contract(
     with duckdb.connect(str(path)) as connection:
         row = connection.execute(
             """
-            SELECT document_id, parties, effective_date, expiration_date
+            SELECT document_id, parties, effective_date, expiration_date, expiration_perpetual
             FROM contracts
             WHERE document_id = ?
             """,
@@ -76,4 +79,5 @@ def get_contract(
         parties=row[1],
         effective_date=row[2],
         expiration_date=row[3],
+        expiration_perpetual=row[4],
     )

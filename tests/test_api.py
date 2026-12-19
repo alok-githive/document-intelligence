@@ -49,6 +49,7 @@ def test_same_filename_uploads_get_separate_records(api_client, monkeypatch):
             parties=["Company A", "Company B"],
             effective_date="2020-03-01",
             expiration_date=None,
+            expiration_perpetual=False,
         )
 
     monkeypatch.setattr(extraction, "extract_contract", fake_extract)
@@ -116,19 +117,6 @@ def test_processing_error_is_logged_without_exposing_details(api_client, monkeyp
     assert "simulated parser failure" in caplog.text
 
 
-def test_mismatched_document_id_is_not_saved(api_client, monkeypatch):
-    client, api, extraction = api_client
-    record = ContractExtraction(
-        document_id="wrong-id", parties=[], effective_date=None, expiration_date=None
-    )
-    monkeypatch.setattr(extraction, "extract_contract", lambda *args: record)
-    response = client.post(
-        "/upload_contract", files={"file": ("contract.pdf", b"%PDF-1.7", "application/pdf")}
-    )
-    assert response.status_code == 502
-    assert not api.DATABASE_PATH.exists()
-
-
 def test_get_saved_contract(api_client):
     client, api, _ = api_client
     record = ContractExtraction(
@@ -136,6 +124,7 @@ def test_get_saved_contract(api_client):
         parties=["Company A", "Company B"],
         effective_date="2020-03-01",
         expiration_date=None,
+        expiration_perpetual=False,
     )
     initialize_database(api.DATABASE_PATH)
     save_contract(record, api.DATABASE_PATH)

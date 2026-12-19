@@ -25,6 +25,7 @@ def test_pipeline_saves_successful_results_to_json_and_database(tmp_path, monkey
         parties=["Company A"],
         effective_date=None,
         expiration_date=None,
+        expiration_perpetual=True,
     )
 
     def fake_extract(document_id, pdf_path):
@@ -49,7 +50,7 @@ def test_pipeline_saves_successful_results_to_json_and_database(tmp_path, monkey
     assert not (output_path / "b.json").exists()
     with duckdb.connect(str(database_path), read_only=True) as connection:
         assert connection.execute("SELECT * FROM contracts").fetchall() == [
-            ("a", ["Company A"], None, None)
+            ("a", ["Company A"], None, None, True)
         ]
 
 
@@ -75,7 +76,8 @@ def test_batch_reports_failures_and_continues(tmp_path, monkeypatch, failure_sta
         if document_id == "b":
             return None
         return ContractExtraction(
-            document_id=document_id, parties=[], effective_date=None, expiration_date=None
+            document_id=document_id, parties=[], effective_date=None, expiration_date=None,
+            expiration_perpetual=False,
         )
 
     def failing_json_save(result, path):
@@ -155,7 +157,8 @@ def test_limit_counts_processing_after_skips(
     for document_id in ["a", "b"]:
         pipeline.save_contract(
             ContractExtraction(
-                document_id=document_id, parties=[], effective_date=None, expiration_date=None
+                document_id=document_id, parties=[], effective_date=None, expiration_date=None,
+                expiration_perpetual=False,
             ),
             database_path,
         )
@@ -166,7 +169,8 @@ def test_limit_counts_processing_after_skips(
         if document_id == "c":
             return None
         return ContractExtraction(
-            document_id=document_id, parties=[], effective_date=None, expiration_date=None
+            document_id=document_id, parties=[], effective_date=None, expiration_date=None,
+            expiration_perpetual=False,
         )
 
     monkeypatch.setattr(pipeline, "extract_contract", fake_extract)
@@ -196,7 +200,8 @@ def test_all_existing_contracts_are_skipped_without_extraction(tmp_path, monkeyp
         (input_path / f"{document_id}.pdf").touch()
         pipeline.save_contract(
             ContractExtraction(
-                document_id=document_id, parties=[], effective_date=None, expiration_date=None
+                document_id=document_id, parties=[], effective_date=None, expiration_date=None,
+                expiration_perpetual=False,
             ),
             database_path,
         )
@@ -224,7 +229,8 @@ def test_elapsed_times_cover_success_and_failures_but_not_skips(tmp_path, monkey
     database_path = tmp_path / "contracts.duckdb"
     pipeline.initialize_database(database_path)
     saved = ContractExtraction(
-        document_id="d", parties=[], effective_date=None, expiration_date=None
+        document_id="d", parties=[], effective_date=None, expiration_date=None,
+        expiration_perpetual=False,
     )
     pipeline.save_contract(saved, database_path)
 

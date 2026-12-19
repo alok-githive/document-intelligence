@@ -4,9 +4,17 @@ from datetime import date
 
 from pydantic import BaseModel
 
-class ContractExtraction(BaseModel):
-    """Structured information extracted from one contract."""
-    document_id: str
+
+class ContractFields(BaseModel):
+    """Fields the model extracts from contract text."""
+
     parties: list[str]
     effective_date: date | None
     expiration_date: date | None
+    expiration_perpetual: bool
+
+
+class ContractExtraction(ContractFields):
+    """Extracted fields stored under the application's document ID."""
+
+    document_id: str

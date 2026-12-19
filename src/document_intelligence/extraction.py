@@ -7,7 +7,7 @@ from openai import OpenAI
 
 from .metrics import DEFAULT_METRICS_PATH, collect_metrics, save_metrics
 from .parsing import parse_document
-from .schemas import ContractExtraction
+from .schemas import ContractExtraction, ContractFields
 from .tracing import trace_operation
 
 load_dotenv()
@@ -25,22 +25,34 @@ def extract_contract(document_id, pdf_path, *, metrics_path: str | Path = DEFAUL
 
     response = client.responses.parse(
         model="gpt-6-luna",
-        instructions=f"""
+        instructions="""
             Extract contract information from the provided text using the supplied schema.
 
             Use only information supported by the contract text. Do not guess or use
             outside knowledge.
 
             Field rules:
-            - document_id: Copy this application-supplied identifier exactly: {document_id}
             - parties: Return the names of the contracting parties as a list of strings.
             Remove duplicates. Exclude people mentioned only as representatives or
             witnesses. Return an empty list if no parties can be identified.
             - effective_date: Return the date the contract takes effect. Do not assume
             the agreement or signing date is the effective date unless the text
             establishes that relationship.
-            - expiration_date: Return the explicitly stated expiration date of the
-            initial contract term. Do not calculate it from a duration.
+            - expiration_date: Return the date the initial contract term ends. Ignore
+            renewals and extensions.
+              - If the text states an end date, return it.
+              - If the term is a duration from a start date stated in the text (such as
+              the effective date, agreement date, or date of execution), add the
+              duration to that start date. The result falls on the same day of the
+              month: one year from 1999-11-05 is 2000-11-05.
+              - If the term runs until the end of a calendar period, such as the
+              current calendar year, return the last day of that period.
+              - Return null if the start date depends on an event whose date the
+              text does not state.
+              - Return null if the contract continues until terminated, with no
+              fixed end.
+            - expiration_perpetual: Return true if the initial term continues until
+            terminated, with no fixed end date and no duration. Otherwise return false.
 
             Date rules:
             - Format dates as YYYY-MM-DD.
@@ -56,7 +68,7 @@ def extract_contract(document_id, pdf_path, *, metrics_path: str | Path = DEFAUL
                 "content": text
             }
         ],
-        text_format=ContractExtraction
+        text_format=ContractFields
     )
 
     metrics = collect_metrics(document_id, response)
@@ -65,10 +77,11 @@ def extract_contract(document_id, pdf_path, *, metrics_path: str | Path = DEFAUL
     except OSError:
         logger.warning("Could not save model usage for %s", document_id, exc_info=True)
 
-    if response.output_parsed is not None:
-        return response.output_parsed
+    if response.output_parsed is None:
+        return None
 
-    return None
+    # The application owns the ID; the model only supplies contract fields.
+    return ContractExtraction(document_id=document_id, **response.output_parsed.model_dump())
 
 def save_extraction(result, output_path):
     path = Path(output_path)

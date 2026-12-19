@@ -74,10 +74,6 @@ def post_contract_data(file: UploadFile):
         result = extract_contract(document_id, str(pdf_path))
         if result is None:
             raise HTTPException(status_code=502, detail="No structured extraction was returned.")
-        if result.document_id != document_id:
-            raise HTTPException(
-                status_code=502, detail="Extraction returned a different document ID."
-            )
 
         save_extraction(result, EXTRACTION_DIRECTORY / f"{document_id}.json")
         initialize_database(DATABASE_PATH)

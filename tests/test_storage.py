@@ -16,6 +16,7 @@ def test_record_round_trip_and_reinitialization(tmp_path):
         parties=["O'Brien Corp.", "Second Company"],
         effective_date=date(2020, 3, 1),
         expiration_date=None,
+        expiration_perpetual=True,
     )
 
     save_contract(record, database_path)
@@ -23,7 +24,7 @@ def test_record_round_trip_and_reinitialization(tmp_path):
 
     with duckdb.connect(str(database_path), read_only=True) as connection:
         assert connection.execute("SELECT * FROM contracts").fetchall() == [
-            (record.document_id, record.parties, record.effective_date, None)
+            (record.document_id, record.parties, record.effective_date, None, True)
         ]
 
     assert get_contract(record.document_id, database_path) == record
@@ -39,6 +40,7 @@ def test_saving_existing_id_updates_only_that_contract(tmp_path):
         parties=["Old Party"],
         effective_date=date(2020, 1, 1),
         expiration_date=None,
+        expiration_perpetual=True,
     )
     other = original.model_copy(update={"document_id": "contract-2"})
     save_contract(original, database_path)
@@ -49,6 +51,7 @@ def test_saving_existing_id_updates_only_that_contract(tmp_path):
         parties=[],
         effective_date=None,
         expiration_date=date(2025, 2, 28),
+        expiration_perpetual=False,
     )
     save_contract(updated, database_path)
 
@@ -56,8 +59,8 @@ def test_saving_existing_id_updates_only_that_contract(tmp_path):
         assert connection.execute(
             "SELECT * FROM contracts ORDER BY document_id"
         ).fetchall() == [
-            (updated.document_id, [], None, updated.expiration_date),
-            (other.document_id, other.parties, other.effective_date, None),
+            (updated.document_id, [], None, updated.expiration_date, False),
+            (other.document_id, other.parties, other.effective_date, None, True),
         ]
 
 

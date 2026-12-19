@@ -2,7 +2,7 @@
 
 Turn contract PDFs into validated structured records with supporting document evidence, and measure how accurately and efficiently the pipeline works.
 
-**Status:** a local prototype parses PDFs with Docling's PDFium backend, extracts contract fields using OpenAI Structured Outputs, validates them with Pydantic, and saves JSON and DuckDB records. Five contracts have saved, schema-valid batch outputs and database rows. Synchronous PDF upload, contract retrieval, batch reporting, token usage recording, and shared extraction tracing are implemented. All 50 local tests passed without model requests. Systematic accuracy evaluation, container, and deployment work remain unfinished.
+**Status:** a local prototype parses PDFs with Docling's PDFium backend, extracts contract fields using OpenAI Structured Outputs, validates them with Pydantic, and saves JSON and DuckDB records. Five contracts have saved batch JSON outputs from an earlier schema; the database was reset after the schema changed. Synchronous PDF upload, contract retrieval, batch reporting, token usage recording, and shared extraction tracing are implemented. All 50 local tests passed without model requests. Systematic accuracy evaluation, container, and deployment work remain unfinished.
 
 ## Core principle
 
@@ -49,8 +49,9 @@ Each upload gets a unique document ID. Its PDF is saved to
 `data/processed/extractions/<document_id>.json`, and its record to DuckDB.
 The endpoint returns the `ContractExtraction` JSON with HTTP 201. Non-PDF
 extensions and missing PDF headers are rejected before extraction; a PDF header
-does not guarantee a valid or parseable document. Missing or mismatched extraction
-results return HTTP 502, and other processing errors return HTTP 500 with details
+does not guarantee a valid or parseable document. The model extracts only contract
+fields; the application attaches the document ID. Missing extraction results return
+HTTP 502, and other processing errors return HTTP 500 with details
 logged in the server terminal. Native parser crashes are not caught by this handler.
 
 ## Local pipeline and storage
@@ -80,8 +81,11 @@ the batch, and native parser crashes are not caught.
 table, and `save_contract(result)` to insert a record or update the row with the same
 document ID. `get_contract(document_id)` retrieves one record or returns None if
 the database or ID is absent. Parties are stored as a text list; dates use DATE
-columns and allow null.
-The five existing batch JSON results have already been imported without rerunning extraction.
+columns and allow null. Following CUAD, expiration dates are calculated from a stated
+start date and duration, and `expiration_perpetual` records an initial term with no
+fixed end. The table has no migrations during development: after a schema change,
+delete `data/processed/contracts.duckdb` and reprocess. The database was last reset
+on 2026-12-18 and is recreated by the next pipeline run or upload.
 
 To inspect stored records without making model requests:
 

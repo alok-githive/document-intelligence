@@ -7,7 +7,7 @@ from unittest.mock import Mock
 import pytest
 
 from document_intelligence.metrics import collect_metrics, save_metrics
-from document_intelligence.schemas import ContractExtraction
+from document_intelligence.schemas import ContractExtraction, ContractFields
 
 
 def make_response(response_id="resp_1", usage=True, parsed=None):
@@ -57,13 +57,20 @@ def test_extraction_records_usage_even_without_parsed_result(tmp_path, monkeypat
     monkeypatch.setenv("OPENAI_API_KEY", "test-key-no-network-requests")
     from document_intelligence import extraction
 
-    record = (
-        ContractExtraction(
-            document_id="contract-1", parties=["Company A"], effective_date=None, expiration_date=None
+    fields = (
+        ContractFields(
+            parties=["Company A"],
+            effective_date=None,
+            expiration_date=None,
+            expiration_perpetual=False,
         )
         if has_result else None
     )
-    response = make_response(parsed=record)
+    record = (
+        ContractExtraction(document_id="contract-1", **fields.model_dump())
+        if has_result else None
+    )
+    response = make_response(parsed=fields)
     parse_response = Mock(return_value=response)
     monkeypatch.setattr(
         extraction, "client", SimpleNamespace(responses=SimpleNamespace(parse=parse_response))
@@ -88,12 +95,13 @@ def test_metrics_write_failure_keeps_extracted_contract(tmp_path, monkeypatch, c
     monkeypatch.setenv("OPENAI_API_KEY", "test-key-no-network-requests")
     from document_intelligence import extraction
 
-    record = ContractExtraction(
-        document_id="contract-1", parties=[], effective_date=None, expiration_date=None
+    fields = ContractFields(
+        parties=[], effective_date=None, expiration_date=None, expiration_perpetual=False
     )
+    record = ContractExtraction(document_id="contract-1", **fields.model_dump())
     monkeypatch.setattr(
         extraction, "client",
-        SimpleNamespace(responses=SimpleNamespace(parse=Mock(return_value=make_response(parsed=record)))),
+        SimpleNamespace(responses=SimpleNamespace(parse=Mock(return_value=make_response(parsed=fields)))),
     )
     monkeypatch.setattr(
         extraction, "parse_document",
