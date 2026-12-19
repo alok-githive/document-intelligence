@@ -5,7 +5,7 @@ import json
 import duckdb
 import pytest
 
-from document_intelligence.schemas import ContractExtraction
+from factories import make_record
 
 
 def test_pipeline_saves_successful_results_to_json_and_database(tmp_path, monkeypatch):
@@ -20,13 +20,7 @@ def test_pipeline_saves_successful_results_to_json_and_database(tmp_path, monkey
     output_path = tmp_path / "json"
     database_path = tmp_path / "contracts.duckdb"
     attempted = []
-    record = ContractExtraction(
-        document_id="a",
-        parties=["Company A"],
-        effective_date=None,
-        expiration_date=None,
-        expiration_perpetual=True,
-    )
+    record = make_record("a", parties=["Company A"], expiration_perpetual=True)
 
     def fake_extract(document_id, pdf_path):
         attempted.append(pdf_path)
@@ -75,10 +69,7 @@ def test_batch_reports_failures_and_continues(tmp_path, monkeypatch, failure_sta
             raise RuntimeError("extraction failed")
         if document_id == "b":
             return None
-        return ContractExtraction(
-            document_id=document_id, parties=[], effective_date=None, expiration_date=None,
-            expiration_perpetual=False,
-        )
+        return make_record(document_id)
 
     def failing_json_save(result, path):
         if result.document_id == "a" and failure_stage == "json":
@@ -155,23 +146,14 @@ def test_limit_counts_processing_after_skips(
     database_path = tmp_path / "contracts.duckdb"
     pipeline.initialize_database(database_path)
     for document_id in ["a", "b"]:
-        pipeline.save_contract(
-            ContractExtraction(
-                document_id=document_id, parties=[], effective_date=None, expiration_date=None,
-                expiration_perpetual=False,
-            ),
-            database_path,
-        )
+        pipeline.save_contract(make_record(document_id), database_path)
     calls = []
 
     def fake_extract(document_id, pdf_path):
         calls.append(document_id)
         if document_id == "c":
             return None
-        return ContractExtraction(
-            document_id=document_id, parties=[], effective_date=None, expiration_date=None,
-            expiration_perpetual=False,
-        )
+        return make_record(document_id)
 
     monkeypatch.setattr(pipeline, "extract_contract", fake_extract)
     summary = pipeline.run_pipeline(
@@ -198,13 +180,7 @@ def test_all_existing_contracts_are_skipped_without_extraction(tmp_path, monkeyp
     pipeline.initialize_database(database_path)
     for document_id in ["a", "b"]:
         (input_path / f"{document_id}.pdf").touch()
-        pipeline.save_contract(
-            ContractExtraction(
-                document_id=document_id, parties=[], effective_date=None, expiration_date=None,
-                expiration_perpetual=False,
-            ),
-            database_path,
-        )
+        pipeline.save_contract(make_record(document_id), database_path)
 
     def unexpected_extraction(*args, **kwargs):
         pytest.fail("Existing contracts must not trigger extraction")
@@ -228,10 +204,7 @@ def test_elapsed_times_cover_success_and_failures_but_not_skips(tmp_path, monkey
         (input_path / name).touch()
     database_path = tmp_path / "contracts.duckdb"
     pipeline.initialize_database(database_path)
-    saved = ContractExtraction(
-        document_id="d", parties=[], effective_date=None, expiration_date=None,
-        expiration_perpetual=False,
-    )
+    saved = make_record("d")
     pipeline.save_contract(saved, database_path)
 
     def fake_extract(document_id, pdf_path):

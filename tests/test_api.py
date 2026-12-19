@@ -7,8 +7,8 @@ import duckdb
 import pytest
 from fastapi.testclient import TestClient
 
-from document_intelligence.schemas import ContractExtraction
 from document_intelligence.storage import initialize_database, save_contract
+from factories import make_record
 
 
 @pytest.fixture
@@ -44,12 +44,8 @@ def test_same_filename_uploads_get_separate_records(api_client, monkeypatch):
 
     def fake_extract(document_id, pdf_path):
         assert Path(pdf_path).read_bytes() == content
-        return ContractExtraction(
-            document_id=document_id,
-            parties=["Company A", "Company B"],
-            effective_date="2020-03-01",
-            expiration_date=None,
-            expiration_perpetual=False,
+        return make_record(
+            document_id, parties=["Company A", "Company B"], effective_date="2020-03-01"
         )
 
     monkeypatch.setattr(extraction, "extract_contract", fake_extract)
@@ -119,12 +115,8 @@ def test_processing_error_is_logged_without_exposing_details(api_client, monkeyp
 
 def test_get_saved_contract(api_client):
     client, api, _ = api_client
-    record = ContractExtraction(
-        document_id="saved-contract",
-        parties=["Company A", "Company B"],
-        effective_date="2020-03-01",
-        expiration_date=None,
-        expiration_perpetual=False,
+    record = make_record(
+        "saved-contract", parties=["Company A", "Company B"], effective_date="2020-03-01"
     )
     initialize_database(api.DATABASE_PATH)
     save_contract(record, api.DATABASE_PATH)

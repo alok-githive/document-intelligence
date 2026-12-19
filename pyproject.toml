@@ -55,3 +55,5 @@ pythonpath = ["src"]
 [tool.ruff]
 target-version = "py312"
 line-length = 100
+# Treat test helpers in tests/ (such as factories) as first-party imports.
+src = ["src", "tests"]

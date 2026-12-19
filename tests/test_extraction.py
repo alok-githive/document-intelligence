@@ -3,16 +3,14 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from document_intelligence.schemas import ContractExtraction, ContractFields
+from factories import make_fields, make_record
 
 
 def test_model_does_not_supply_document_id(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-key-no-network-requests")
     from document_intelligence import extraction
 
-    fields = ContractFields(
-        parties=["Company A"], effective_date=None, expiration_date=None, expiration_perpetual=False
-    )
+    fields = make_fields(parties=["Company A"])
     parse_response = Mock(
         return_value=SimpleNamespace(id="resp_1", model="m", usage=None, output_parsed=fields)
     )
@@ -32,10 +30,4 @@ def test_model_does_not_supply_document_id(tmp_path, monkeypatch):
     assert "document_id" not in request["text_format"].model_fields
     assert "app-id-123" not in request["instructions"]
     assert "expiration_perpetual" in request["text_format"].model_fields
-    assert result == ContractExtraction(
-        document_id="app-id-123",
-        parties=["Company A"],
-        effective_date=None,
-        expiration_date=None,
-        expiration_perpetual=False,
-    )
+    assert result == make_record("app-id-123", parties=["Company A"])
