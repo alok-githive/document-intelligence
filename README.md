@@ -33,6 +33,10 @@ run; only the parser changes. Measured 2026-12-20 on an Intel Mac.
   succeeded).
 - LlamaParse is the default parser in the code; each run can choose another.
 
+What surprised us along the way, from a parser OCR'ing text that was already there
+to mistakes in the lawyer-written labels, is written up in
+[docs/findings.md](docs/findings.md).
+
 ## How it works
 
 ```text
@@ -217,6 +221,7 @@ src/document_intelligence/
   tracing.py       Phoenix / OpenTelemetry
 tests/             pytest suite (no paid calls)
 docs/field-spec.md field definitions, matching rules, corrections
+docs/findings.md   what surprised us, with evidence
 data/              downloaded contracts, labels and outputs (ignored by Git)
 ```
 
