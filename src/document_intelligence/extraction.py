@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 from .metrics import DEFAULT_METRICS_PATH, collect_metrics, save_metrics
-from .parsing import parse_document
+from .parsing import parse_document, parse_with_llamaparse
 from .schemas import ContractExtraction, ContractFields
 from .tracing import trace_operation
 
@@ -17,11 +17,24 @@ logger = logging.getLogger(__name__)
 
 
 @trace_operation("extract_contract")
-def extract_contract(document_id, pdf_path, *, metrics_path: str | Path = DEFAULT_METRICS_PATH):
-    """Extract contract fields and record usage from the returned model response."""
+def extract_contract(
+    document_id,
+    pdf_path,
+    *,
+    metrics_path: str | Path = DEFAULT_METRICS_PATH,
+    parser: str = "docling",
+):
+    """Extract contract fields and record usage from the returned model response.
 
-    doc = parse_document(pdf_path)
-    text = doc.export_to_markdown()
+    parser chooses how the PDF becomes text: "docling" (local, with OCR where
+    needed) or "llamaparse" (cloud, vision model reads each page).
+    """
+    if parser == "docling":
+        text = parse_document(pdf_path).export_to_markdown()
+    elif parser == "llamaparse":
+        text = parse_with_llamaparse(pdf_path)
+    else:
+        raise ValueError(f"Unknown parser {parser!r}; use 'docling' or 'llamaparse'")
 
     response = client.responses.parse(
         model="gpt-6-luna",

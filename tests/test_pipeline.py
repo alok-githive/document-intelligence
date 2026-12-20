@@ -22,7 +22,7 @@ def test_pipeline_saves_successful_results_to_json_and_database(tmp_path, monkey
     attempted = []
     record = make_record("a", parties=["Company A"], expiration_perpetual=True)
 
-    def fake_extract(document_id, pdf_path):
+    def fake_extract(document_id, pdf_path, parser="docling"):
         attempted.append(pdf_path)
         return record if document_id == "a" else None
 
@@ -63,7 +63,7 @@ def test_batch_reports_failures_and_continues(tmp_path, monkeypatch, failure_sta
     save_json = pipeline.save_extraction
     save_database = pipeline.save_contract
 
-    def fake_extract(document_id, pdf_path):
+    def fake_extract(document_id, pdf_path, parser="docling"):
         attempted.append(document_id)
         if document_id == "a" and failure_stage == "extraction":
             raise RuntimeError("extraction failed")
@@ -149,7 +149,7 @@ def test_limit_counts_processing_after_skips(
         pipeline.save_contract(make_record(document_id), database_path)
     calls = []
 
-    def fake_extract(document_id, pdf_path):
+    def fake_extract(document_id, pdf_path, parser="docling"):
         calls.append(document_id)
         if document_id == "c":
             return None
@@ -207,7 +207,7 @@ def test_elapsed_times_cover_success_and_failures_but_not_skips(tmp_path, monkey
     saved = make_record("d")
     pipeline.save_contract(saved, database_path)
 
-    def fake_extract(document_id, pdf_path):
+    def fake_extract(document_id, pdf_path, parser="docling"):
         if document_id == "b":
             return None
         if document_id == "c":

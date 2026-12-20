@@ -13,6 +13,7 @@ def run_pipeline(
     force: bool = False,
     *,
     database_path: str | Path = DEFAULT_DATABASE_PATH,
+    parser: str = "docling",
 ):
     """Process up to limit PDFs, save results, and return counts and failure details."""
     if limit < 0:
@@ -51,6 +52,7 @@ def run_pipeline(
             result = extract_contract(
                 document_id=pdf_file.stem,
                 pdf_path=str(pdf_file),
+                parser=parser,
             )
             if result is None:
                 reason = "No structured extraction was returned."

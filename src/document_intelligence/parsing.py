@@ -16,6 +16,20 @@ def parse_document(pdf_path):
     return converter.convert(pdf_path).document
 
 
+@trace_operation("parse_with_llamaparse")
+def parse_with_llamaparse(pdf_path) -> str:
+    """Parse a PDF with LlamaParse, where a vision model reads each page, and return Markdown.
+
+    Needs the optional dependency (uv sync --extra llamaparse) and LLAMA_CLOUD_API_KEY.
+    LlamaParse charges per page.
+    """
+    from llama_parse import LlamaParse  # optional dependency, so imported only when used
+
+    llama_parser = LlamaParse(result_type="markdown", parse_mode="parse_page_with_lvm")
+    documents = llama_parser.load_data(str(pdf_path))
+    return "\n\n".join(document.text for document in documents)
+
+
 def save_markdown(doc, output_path):
     """save_markdown"""
     doc.save_as_markdown(filename=output_path)
