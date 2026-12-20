@@ -51,8 +51,12 @@ def get_contract_data(document_id: str):
 
 
 @app.post("/upload_contract", response_model=ContractExtraction, status_code=201)
-def post_contract_data(file: UploadFile):
-    """Save a PDF, extract its fields, and persist and return the result."""
+def post_contract_data(file: UploadFile, disable_cache: bool = False):
+    """Save a PDF, extract its fields, and persist and return the result.
+
+    Set disable_cache to make LlamaParse parse the file again instead of
+    reusing a saved result (charged again).
+    """
     if not file.filename or Path(file.filename).suffix.lower() != ".pdf":
         raise HTTPException(status_code=415, detail="Please upload a PDF file.")
 
@@ -71,7 +75,7 @@ def post_contract_data(file: UploadFile):
         # Load the model client only when processing a valid upload.
         from .extraction import extract_contract, save_extraction
 
-        result = extract_contract(document_id, str(pdf_path))
+        result = extract_contract(document_id, str(pdf_path), disable_cache=disable_cache)
         if result is None:
             raise HTTPException(status_code=502, detail="No structured extraction was returned.")
 

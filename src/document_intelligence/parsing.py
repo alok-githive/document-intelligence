@@ -19,12 +19,14 @@ def parse_document(pdf_path):
 
 
 @trace_operation("parse_with_llamaparse")
-def parse_with_llamaparse(pdf_path) -> str:
+def parse_with_llamaparse(pdf_path, disable_cache: bool = False) -> str:
     """Parse a PDF with LlamaParse v2 in the cloud and return Markdown.
 
     Uses the "agentic" tier, where LlamaIndex's document model reads each page
     (10 credits per page). Needs the optional dependency
-    (uv sync --extra llamaparse) and LLAMA_CLOUD_API_KEY.
+    (uv sync --extra llamaparse) and LLAMA_CLOUD_API_KEY. LlamaParse may return
+    a saved result for a file it has parsed before; disable_cache=True forces a
+    fresh parse, which is charged again.
     """
     from llama_cloud import LlamaCloud  # optional dependency, so imported only when used
 
@@ -33,6 +35,7 @@ def parse_with_llamaparse(pdf_path) -> str:
         tier="agentic",
         version="latest",
         expand=["markdown_full"],
+        disable_cache=disable_cache,
     )
     # A failed job is reported in its status, not raised, so check it here
     # rather than sending empty text to the model.

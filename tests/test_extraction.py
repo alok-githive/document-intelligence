@@ -17,10 +17,7 @@ def test_model_does_not_supply_document_id(tmp_path, monkeypatch):
     monkeypatch.setattr(
         extraction, "client", SimpleNamespace(responses=SimpleNamespace(parse=parse_response))
     )
-    monkeypatch.setattr(
-        extraction, "parse_document",
-        lambda path: SimpleNamespace(export_to_markdown=lambda: "mock contract text"),
-    )
+    monkeypatch.setattr(extraction, "parse_with_llamaparse", lambda path, **kwargs: "mock contract text")
 
     result = extraction.extract_contract(
         "app-id-123", "unused.pdf", metrics_path=tmp_path / "metrics.jsonl"

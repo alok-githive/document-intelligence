@@ -22,17 +22,20 @@ def extract_contract(
     pdf_path,
     *,
     metrics_path: str | Path = DEFAULT_METRICS_PATH,
-    parser: str = "docling",
+    parser: str = "llamaparse",
+    disable_cache: bool = False,
 ):
     """Extract contract fields and record usage from the returned model response.
 
     parser chooses how the PDF becomes text: "docling" (local, with OCR where
     needed) or "llamaparse" (cloud, vision model reads each page).
+    disable_cache makes LlamaParse parse the file again instead of reusing a
+    saved result; Docling ignores it.
     """
     if parser == "docling":
         text = parse_document(pdf_path).export_to_markdown()
     elif parser == "llamaparse":
-        text = parse_with_llamaparse(pdf_path)
+        text = parse_with_llamaparse(pdf_path, disable_cache=disable_cache)
     else:
         raise ValueError(f"Unknown parser {parser!r}; use 'docling' or 'llamaparse'")
 

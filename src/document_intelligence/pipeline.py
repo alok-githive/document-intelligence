@@ -13,7 +13,7 @@ def run_pipeline(
     force: bool = False,
     *,
     database_path: str | Path = DEFAULT_DATABASE_PATH,
-    parser: str = "docling",
+    parser: str = "llamaparse",
 ):
     """Process up to limit PDFs, save results, and return counts and failure details."""
     if limit < 0:

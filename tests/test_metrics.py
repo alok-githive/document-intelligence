@@ -64,10 +64,7 @@ def test_extraction_records_usage_even_without_parsed_result(tmp_path, monkeypat
     monkeypatch.setattr(
         extraction, "client", SimpleNamespace(responses=SimpleNamespace(parse=parse_response))
     )
-    monkeypatch.setattr(
-        extraction, "parse_document",
-        lambda path: SimpleNamespace(export_to_markdown=lambda: "mock contract text"),
-    )
+    monkeypatch.setattr(extraction, "parse_with_llamaparse", lambda path, **kwargs: "mock contract text")
     metrics_path = tmp_path / "metrics.jsonl"
 
     result = extraction.extract_contract("contract-1", "unused.pdf", metrics_path=metrics_path)
@@ -90,10 +87,7 @@ def test_metrics_write_failure_keeps_extracted_contract(tmp_path, monkeypatch, c
         extraction, "client",
         SimpleNamespace(responses=SimpleNamespace(parse=Mock(return_value=make_response(parsed=fields)))),
     )
-    monkeypatch.setattr(
-        extraction, "parse_document",
-        lambda path: SimpleNamespace(export_to_markdown=lambda: "mock contract text"),
-    )
+    monkeypatch.setattr(extraction, "parse_with_llamaparse", lambda path, **kwargs: "mock contract text")
 
     def fail_write(*args):
         raise OSError("simulated write failure")

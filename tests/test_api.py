@@ -42,7 +42,7 @@ def test_same_filename_uploads_get_separate_records(api_client, monkeypatch):
     client, api, extraction = api_client
     content = b"%PDF-1.7\nmock PDF; the parser is not called in this test"
 
-    def fake_extract(document_id, pdf_path):
+    def fake_extract(document_id, pdf_path, **kwargs):
         assert Path(pdf_path).read_bytes() == content
         return make_record(
             document_id, parties=["Company A", "Company B"], effective_date="2020-03-01"
@@ -89,7 +89,7 @@ def test_requires_a_file(api_client):
 
 def test_missing_extraction_is_reported_without_saving_result(api_client, monkeypatch):
     client, api, extraction = api_client
-    monkeypatch.setattr(extraction, "extract_contract", lambda *args: None)
+    monkeypatch.setattr(extraction, "extract_contract", lambda *args, **kwargs: None)
     response = client.post(
         "/upload_contract", files={"file": ("contract.pdf", b"%PDF-1.7", "application/pdf")}
     )
@@ -101,7 +101,7 @@ def test_missing_extraction_is_reported_without_saving_result(api_client, monkey
 def test_processing_error_is_logged_without_exposing_details(api_client, monkeypatch, caplog):
     client, _, extraction = api_client
 
-    def failing_extract(*args):
+    def failing_extract(*args, **kwargs):
         raise RuntimeError("simulated parser failure")
 
     monkeypatch.setattr(extraction, "extract_contract", failing_extract)
