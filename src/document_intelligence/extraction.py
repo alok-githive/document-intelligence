@@ -1,4 +1,5 @@
 """extraction"""
+import base64
 import logging
 from pathlib import Path
 
@@ -16,6 +17,16 @@ client = OpenAI()
 logger = logging.getLogger(__name__)
 
 
+def pdf_file_input(pdf_path) -> dict:
+    """Package a PDF so the model reads the file itself (its text and page images)."""
+    data = base64.b64encode(Path(pdf_path).read_bytes()).decode("ascii")
+    return {
+        "type": "input_file",
+        "filename": Path(pdf_path).name,
+        "file_data": f"data:application/pdf;base64,{data}",
+    }
+
+
 @trace_operation("extract_contract")
 def extract_contract(
     document_id,
@@ -27,17 +38,23 @@ def extract_contract(
 ):
     """Extract contract fields and record usage from the returned model response.
 
-    parser chooses how the PDF becomes text: "docling" (local, with OCR where
-    needed) or "llamaparse" (cloud, vision model reads each page).
+    parser chooses what the model reads: "docling" (local text extraction, OCR
+    where needed), "llamaparse" (LlamaParse's cloud document model), or
+    "openai_pdf" (no parser: the model receives the PDF itself, with each page's
+    text and image).
     disable_cache makes LlamaParse parse the file again instead of reusing a
-    saved result; Docling ignores it.
+    saved result; the other parsers ignore it.
     """
     if parser == "docling":
-        text = parse_document(pdf_path).export_to_markdown()
+        content = parse_document(pdf_path).export_to_markdown()
     elif parser == "llamaparse":
-        text = parse_with_llamaparse(pdf_path, disable_cache=disable_cache)
+        content = parse_with_llamaparse(pdf_path, disable_cache=disable_cache)
+    elif parser == "openai_pdf":
+        content = [pdf_file_input(pdf_path)]
     else:
-        raise ValueError(f"Unknown parser {parser!r}; use 'docling' or 'llamaparse'")
+        raise ValueError(
+            f"Unknown parser {parser!r}; use 'docling', 'llamaparse' or 'openai_pdf'"
+        )
 
     response = client.responses.parse(
         model="gpt-6-luna",
@@ -81,7 +98,7 @@ def extract_contract(
         input=[
             {
                 "role": "user",
-                "content": text
+                "content": content
             }
         ],
         text_format=ContractFields

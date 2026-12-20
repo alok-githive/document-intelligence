@@ -68,6 +68,28 @@ def test_same_filename_uploads_get_separate_records(api_client, monkeypatch):
         assert sorted(rows) == sorted((doc_id, ["Company A", "Company B"]) for doc_id in ids)
 
 
+def test_upload_passes_chosen_parser_and_rejects_unknown_ones(api_client, monkeypatch):
+    client, _, extraction = api_client
+    calls = []
+
+    def fake_extract(document_id, pdf_path, **kwargs):
+        calls.append(kwargs)
+        return make_record(document_id)
+
+    monkeypatch.setattr(extraction, "extract_contract", fake_extract)
+    upload = {"file": ("contract.pdf", b"%PDF-1.7", "application/pdf")}
+
+    assert client.post("/upload_contract", files=upload).status_code == 201
+    assert client.post(
+        "/upload_contract?parser=openai_pdf&disable_cache=true", files=upload
+    ).status_code == 201
+    assert calls == [
+        {"parser": "llamaparse", "disable_cache": False},
+        {"parser": "openai_pdf", "disable_cache": True},
+    ]
+    assert client.post("/upload_contract?parser=unknown", files=upload).status_code == 422
+
+
 @pytest.mark.parametrize(
     "filename, content, status",
     [("contract.txt", b"%PDF-1.7", 415), ("contract.pdf", b"not a PDF", 400)],
