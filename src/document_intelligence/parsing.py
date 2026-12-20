@@ -1,5 +1,7 @@
 """Parse contract PDFs and save their Markdown representation."""
 
+from pathlib import Path
+
 from docling.datamodel.base_models import InputFormat
 from docling.document_converter import DocumentConverter, PdfFormatOption
 
@@ -18,16 +20,27 @@ def parse_document(pdf_path):
 
 @trace_operation("parse_with_llamaparse")
 def parse_with_llamaparse(pdf_path) -> str:
-    """Parse a PDF with LlamaParse, where a vision model reads each page, and return Markdown.
+    """Parse a PDF with LlamaParse v2 in the cloud and return Markdown.
 
-    Needs the optional dependency (uv sync --extra llamaparse) and LLAMA_CLOUD_API_KEY.
-    LlamaParse charges per page.
+    Uses the "agentic" tier, where LlamaIndex's document model reads each page
+    (10 credits per page). Needs the optional dependency
+    (uv sync --extra llamaparse) and LLAMA_CLOUD_API_KEY.
     """
-    from llama_parse import LlamaParse  # optional dependency, so imported only when used
+    from llama_cloud import LlamaCloud  # optional dependency, so imported only when used
 
-    llama_parser = LlamaParse(result_type="markdown", parse_mode="parse_page_with_lvm")
-    documents = llama_parser.load_data(str(pdf_path))
-    return "\n\n".join(document.text for document in documents)
+    result = LlamaCloud().parsing.parse(
+        upload_file=Path(pdf_path),
+        tier="agentic",
+        version="latest",
+        expand=["markdown_full"],
+    )
+    # A failed job is reported in its status, not raised, so check it here
+    # rather than sending empty text to the model.
+    if result.job.status != "COMPLETED" or not result.markdown_full:
+        raise RuntimeError(
+            f"LlamaParse job {result.job.id} ended {result.job.status}: {result.job.error_message}"
+        )
+    return result.markdown_full
 
 
 def save_markdown(doc, output_path):
