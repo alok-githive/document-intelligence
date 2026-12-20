@@ -1,4 +1,4 @@
-# Project 1: Document Intelligence Pipeline
+# Document Intelligence Pipeline
 
 Turn contract PDFs into validated structured records with supporting document evidence, and measure how accurately and efficiently the pipeline works.
 
@@ -429,7 +429,7 @@ The prototype and local storage work. The remaining checklist describes work nee
 
 ## References
 
-- [Original Project 1 description](https://github.com/aishwaryanr/awesome-generative-ai-guide/blob/main/youtube/ai-engineer-projects.md#project-1-document-intelligence-pipeline)
+- [Original description](https://github.com/aishwaryanr/awesome-generative-ai-guide/blob/main/youtube/ai-engineer-projects.md#project-1-document-intelligence-pipeline)
 - [Original transcript](https://github.com/aishwaryanr/awesome-generative-ai-guide/blob/main/youtube/ai-engineer-projects.md#transcript)
 - [CUAD dataset](https://www.atticusprojectai.org/cuad/)
 - [CUAD paper](https://arxiv.org/abs/2103.06268)
