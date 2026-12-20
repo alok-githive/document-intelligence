@@ -1,7 +1,11 @@
 # Field specification and scoring rules (v1)
 
-**Status:** v1 decisions resolved 2026-12-18 (section 9). Not yet implemented in the
-schema, prompt, or scorer.
+**Status:** v1 decisions resolved 2026-12-18 (section 9). As of 2026-12-20,
+`scoring.py` implements the rules for parties, effective date and expiration (dates,
+normalization, exclusions, one-to-one name matching, corrections). The other v1
+fields (agreement date, governing law, clause fields) are not yet in the schema,
+prompt, or scorer. Party-name cleaning also drops "dba …" and "and all of its
+subsidiaries …", which section 5 does not list yet.
 
 This document fixes what each extracted field means and how a prediction is scored
 against CUAD. Prompt rules, the Pydantic schema, and the scorer must all follow it.
